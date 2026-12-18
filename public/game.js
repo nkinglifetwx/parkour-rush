@@ -328,6 +328,93 @@ const LEVELS = [
     flipZones: [{ x: 1000, y: 0, w: 900, h: 760 }, { x: 2150, y: 0, w: 700, h: 760 }],
     goal: { x: 3320, y: GROUND_Y - 70, w: 60, h: 70 },
   },
+  ,
+  {
+    name: "Les toits", mechanicLabel: "Enchaîne les sauts sur les toits",
+    doubleJump: true, dash: true, grapple: false,
+    width: 3600, height: 700, start: { x: 60, y: 460 }, checkpoints: [950, 1900, 2850],
+    platforms: [
+      { x: 0, y: 560, w: 360, h: 90 }, { x: 500, y: 470, w: 150, h: 22 },
+      { x: 760, y: 380, w: 150, h: 22 }, { x: 1040, y: 470, w: 240, h: 22 },
+      { x: 1390, y: 390, w: 170, h: 22 }, { x: 1660, y: 300, w: 170, h: 22 },
+      { x: 1960, y: 420, w: 260, h: 22 }, { x: 2340, y: 340, w: 170, h: 22 },
+      { x: 2610, y: 440, w: 180, h: 22 }, { x: 2900, y: 560, w: 700, h: 90 }
+    ],
+    spikes: [{ x: 360, y: 540, w: 140, h: 20 }, { x: 1280, y: 540, w: 110, h: 20 }, { x: 2220, y: 540, w: 120, h: 20 }],
+    bounces: [], movers: [], anchors: [], flipZones: [],
+    goal: { x: 3480, y: 490, w: 60, h: 70 }
+  },
+  {
+    name: "Usine instable", mechanicLabel: "Attention aux plateformes mobiles",
+    doubleJump: true, dash: true, grapple: true,
+    width: 3800, height: 720, start: { x: 60, y: 460 }, checkpoints: [1000, 2050, 3100],
+    platforms: [
+      { x: 0, y: 560, w: 420, h: 90 }, { x: 930, y: 560, w: 250, h: 90 },
+      { x: 1830, y: 560, w: 300, h: 90 }, { x: 2750, y: 560, w: 260, h: 90 },
+      { x: 3400, y: 560, w: 400, h: 90 }, { x: 1420, y: 390, w: 130, h: 22 },
+      { x: 2370, y: 360, w: 130, h: 22 }, { x: 3160, y: 420, w: 130, h: 22 }
+    ],
+    spikes: [{ x: 420, y: 540, w: 510, h: 20 }, { x: 1180, y: 540, w: 650, h: 20 }, { x: 2130, y: 540, w: 620, h: 20 }, { x: 3010, y: 540, w: 390, h: 20 }],
+    bounces: [{ x: 650, y: 536, w: 76, h: 24 }, { x: 2540, y: 536, w: 76, h: 24 }],
+    movers: [
+      { x: 650, y: 420, w: 120, h: 22, ax: 650, ay: 420, bx: 850, by: 300, speed: 0.0012, t: 0 },
+      { x: 1600, y: 300, w: 120, h: 22, ax: 1600, ay: 300, bx: 1750, by: 430, speed: 0.0013, t: 0 },
+      { x: 2550, y: 390, w: 120, h: 22, ax: 2550, ay: 390, bx: 2700, by: 250, speed: 0.0011, t: 0 }
+    ],
+    anchors: [{ x: 1300, y: 180 }, { x: 2250, y: 170 }, { x: 3200, y: 180 }], flipZones: [],
+    goal: { x: 3700, y: 490, w: 60, h: 70 }
+  },
+  {
+    name: "Néon", mechanicLabel: "Un parcours rapide : dash au bon moment",
+    doubleJump: true, dash: true, grapple: true,
+    width: 4000, height: 740, start: { x: 60, y: 460 }, checkpoints: [1050, 2100, 3150],
+    platforms: [
+      { x: 0, y: 560, w: 300, h: 90 }, { x: 650, y: 440, w: 130, h: 22 },
+      { x: 1000, y: 330, w: 150, h: 22 }, { x: 1430, y: 460, w: 220, h: 22 },
+      { x: 1950, y: 560, w: 260, h: 90 }, { x: 2500, y: 420, w: 130, h: 22 },
+      { x: 2820, y: 300, w: 150, h: 22 }, { x: 3200, y: 440, w: 180, h: 22 },
+      { x: 3500, y: 560, w: 500, h: 90 }
+    ],
+    spikes: [{ x: 300, y: 540, w: 350, h: 20 }, { x: 780, y: 540, w: 220, h: 20 }, { x: 1650, y: 540, w: 300, h: 20 }, { x: 2210, y: 540, w: 290, h: 20 }, { x: 2970, y: 540, w: 230, h: 20 }],
+    bounces: [{ x: 1150, y: 536, w: 75, h: 24 }], movers: [],
+    anchors: [{ x: 850, y: 170 }, { x: 1780, y: 170 }, { x: 2700, y: 150 }, { x: 3350, y: 180 }], flipZones: [],
+    goal: { x: 3880, y: 490, w: 60, h: 70 }
+  },
+  {
+    name: "Zone zéro", mechanicLabel: "Maîtrise les changements de gravité",
+    doubleJump: true, dash: true, grapple: true,
+    width: 3900, height: 760, start: { x: 60, y: 460 }, checkpoints: [1000, 2050, 3100],
+    platforms: [
+      { x: 0, y: 560, w: 380, h: 90 }, { x: 700, y: 560, w: 250, h: 90 },
+      { x: 1120, y: 90, w: 400, h: 28, t: "ceil" }, { x: 1660, y: 560, w: 300, h: 90 },
+      { x: 2200, y: 90, w: 460, h: 28, t: "ceil" }, { x: 2800, y: 560, w: 300, h: 90 },
+      { x: 3330, y: 90, w: 350, h: 28, t: "ceil" }, { x: 3500, y: 560, w: 400, h: 90 }
+    ],
+    spikes: [{ x: 380, y: 540, w: 320, h: 20 }, { x: 1960, y: 540, w: 240, h: 20 }, { x: 3100, y: 540, w: 400, h: 20 }],
+    bounces: [], movers: [{ x: 1550, y: 300, w: 100, h: 22, ax: 1550, ay: 170, bx: 1550, by: 470, speed: 0.0012, t: 0 }],
+    anchors: [{ x: 1000, y: 220 }, { x: 2050, y: 190 }, { x: 3000, y: 210 }],
+    flipZones: [{ x: 900, y: 0, w: 760, h: 760 }, { x: 2050, y: 0, w: 850, h: 760 }, { x: 3200, y: 0, w: 500, h: 760 }],
+    goal: { x: 3800, y: 490, w: 60, h: 70 }
+  },
+  {
+    name: "Le sprint final", mechanicLabel: "Dernier défi : toutes les mécaniques",
+    doubleJump: true, dash: true, grapple: true,
+    width: 4400, height: 760, start: { x: 60, y: 460 }, checkpoints: [1100, 2200, 3350],
+    platforms: [
+      { x: 0, y: 560, w: 330, h: 90 }, { x: 720, y: 450, w: 120, h: 22 },
+      { x: 1050, y: 340, w: 130, h: 22 }, { x: 1400, y: 560, w: 250, h: 90 },
+      { x: 1900, y: 430, w: 130, h: 22 }, { x: 2250, y: 560, w: 260, h: 90 },
+      { x: 2750, y: 350, w: 130, h: 22 }, { x: 3100, y: 560, w: 260, h: 90 },
+      { x: 3650, y: 430, w: 130, h: 22 }, { x: 3950, y: 560, w: 450, h: 90 }
+    ],
+    spikes: [{ x: 330, y: 540, w: 390, h: 20 }, { x: 840, y: 540, w: 210, h: 20 }, { x: 1180, y: 540, w: 220, h: 20 }, { x: 1650, y: 540, w: 600, h: 20 }, { x: 2510, y: 540, w: 590, h: 20 }, { x: 3360, y: 540, w: 290, h: 20 }],
+    bounces: [{ x: 560, y: 536, w: 76, h: 24 }, { x: 2950, y: 536, w: 76, h: 24 }],
+    movers: [{ x: 1700, y: 350, w: 110, h: 22, ax: 1700, ay: 350, bx: 1850, by: 230, speed: 0.0014, t: 0 }, { x: 3500, y: 330, w: 110, h: 22, ax: 3500, ay: 330, bx: 3650, by: 220, speed: 0.0013, t: 0 }],
+    anchors: [{ x: 900, y: 180 }, { x: 1800, y: 150 }, { x: 2650, y: 170 }, { x: 3550, y: 150 }],
+    flipZones: [{ x: 1250, y: 0, w: 500, h: 760 }, { x: 3000, y: 0, w: 500, h: 760 }],
+    goal: { x: 4280, y: 490, w: 60, h: 70 }
+  }
+
 ];
 
 // ---------- Input ----------
@@ -643,12 +730,18 @@ function drawRoundRect(x, y, w, h, r, color) {
 }
 function drawPlatform(p) {
   const grad = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
-  if (p.t === "ceil") { grad.addColorStop(0, "#6a57a8"); grad.addColorStop(1, "#453570"); }
-  else { grad.addColorStop(0, "#4a5aa0"); grad.addColorStop(1, "#2c3566"); }
+  if (p.t === "ceil") { grad.addColorStop(0, "#bd83ff"); grad.addColorStop(1, "#533a91"); }
+  else { grad.addColorStop(0, "#55c8ff"); grad.addColorStop(1, "#263e83"); }
   ctx.fillStyle = grad;
   drawRoundRect(p.x, p.y, p.w, p.h, 6, grad);
-  ctx.fillStyle = "rgba(255,255,255,0.12)";
-  ctx.fillRect(p.x, p.y, p.w, 5);
+  ctx.save();
+  ctx.shadowColor = p.t === "ceil" ? "#b77aff" : "#38bfff";
+  ctx.shadowBlur = 13;
+  ctx.fillStyle = p.t === "ceil" ? "#d9b5ff" : "#9be7ff";
+  ctx.fillRect(p.x + 5, p.y, Math.max(0, p.w - 10), 3);
+  ctx.restore();
+  ctx.fillStyle = "rgba(255,255,255,0.09)";
+  ctx.fillRect(p.x + 4, p.y + 7, Math.max(0, p.w - 8), 2);
 }
 
 let gameTime = 0;
@@ -658,8 +751,17 @@ function render(dt) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  g.addColorStop(0, "#182048"); g.addColorStop(1, "#0a0d1f");
+  g.addColorStop(0, "#111d3b"); g.addColorStop(0.55, "#10142b"); g.addColorStop(1, "#050812");
   ctx.fillStyle = g; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // soft atmospheric light and a subtle moving grid
+  const glow = ctx.createRadialGradient(canvas.width * 0.72, canvas.height * 0.2, 10, canvas.width * 0.72, canvas.height * 0.2, canvas.width * 0.75);
+  glow.addColorStop(0, "rgba(44,150,255,0.18)"); glow.addColorStop(1, "rgba(44,150,255,0)");
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.save(); ctx.globalAlpha = 0.09; ctx.strokeStyle = "#70baff"; ctx.lineWidth = 1;
+  const gridOffset = (gameTime * 18) % 48;
+  for (let x = -48 + gridOffset; x < canvas.width + 48; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+  for (let y = 0; y < canvas.height; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+  ctx.restore();
 
   // parallax hills
   ctx.save();
@@ -749,6 +851,12 @@ function drawCharacter(x, y, color, facing, flip, name, isMe = false) {
   ctx.translate(x + w / 2, y + h / 2);
   if (flip < 0) ctx.scale(1, -1);
   if (facing < 0) ctx.scale(-1, 1);
+
+  // soft character glow
+  ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = isMe ? 24 : 12;
+  ctx.fillStyle = color; ctx.globalAlpha = 0.18;
+  ctx.beginPath(); ctx.ellipse(0, 2, 18, 24, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
 
   // legs
   const swing = isMe ? Math.sin(player.legPhase) * 8 : Math.sin(gameTime * 8) * 4;
