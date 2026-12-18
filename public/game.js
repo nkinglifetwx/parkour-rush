@@ -615,13 +615,13 @@ function resolveCollisions(lvl, axis) {
       if (!flipped) {
         if (player.vy > 0) {
           player.y = p.y - player.h; player.vy = 0; player.onGround = true;
-          player.jumpsLeft = currentLevel().doubleJump ? 1 : 0;
+          player.jumpsLeft = currentLevel().doubleJump ? 2 : 1;
           if (p.t === "mover" && p.ref) { player.x += p.ref.dx || 0; player.y += p.ref.dy || 0; }
         } else if (player.vy < 0) { player.y = p.y + p.h; player.vy = 0; }
       } else {
         if (player.vy < 0) {
           player.y = p.y + p.h; player.vy = 0; player.onGround = true;
-          player.jumpsLeft = currentLevel().doubleJump ? 1 : 0;
+          player.jumpsLeft = currentLevel().doubleJump ? 2 : 1;
           if (p.t === "mover" && p.ref) { player.x += p.ref.dx || 0; player.y += p.ref.dy || 0; }
         } else if (player.vy > 0) { player.y = p.y - player.h; player.vy = 0; }
       }
