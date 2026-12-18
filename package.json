@@ -1,0 +1,13 @@
+{
+  "name": "parkour-multi",
+  "version": "1.0.0",
+  "description": "Jeu de parkour multijoueur avec niveaux a mecaniques variees, style OVO",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5"
+  }
+}
