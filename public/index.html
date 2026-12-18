@@ -13,17 +13,17 @@
 <div id="menu">
   <div class="panel bigpanel">
     <div class="brand">
-      <div class="logo">PR<span>↗</span></div>
+      <div class="logo">OV<span>O</span></div>
       <div class="brand-copy">
-        <div class="eyebrow">NEVER STOP MOVING</div>
+        <div class="eyebrow">PRECISION PLATFORMER</div>
         <h1>Parkour <span>Rush</span></h1>
-        <p class="sub">Cours. Saute. Recommence.</p>
+        <p class="sub">Run. Jump. Master your movement.</p>
       </div>
     </div>
     <div class="hero-line">LE PARCOURS N'ATTEND QUE TOI<span class="live-dot"></span></div>
     <div class="feature-strip">
-      <div><b>10</b><span>NIVEAUX</span></div>
-      <i></i><div><b>4</b><span>MÉCANIQUES</span></div>
+      <div><b>10</b><span>LEVELS</span></div>
+      <i></i><div><b>4</b><span>SKILLS</span></div>
       <i></i><div><b>∞</b><span>RETRIES</span></div>
     </div>
 
@@ -33,20 +33,22 @@
     </div>
 
     <div class="tabpane" id="tab-play">
-      <label>Ton pseudo</label>
+      <label>PLAYER NAME</label>
       <input id="nameInput" maxlength="14" placeholder="Pseudo" />
 
       <div class="quickplay">
-        <button class="btn-primary" id="soloBtn"><span>▶</span> LANCER UNE PARTIE <b>→</b></button>
+        <button class="btn-primary" id="soloBtn"><span>▶</span> PLAY NOW <b>→</b></button>
       </div>
+      <div class="level-heading"><span>SELECT A LEVEL</span><small>10 CHALLENGES</small></div>
+      <div id="levelSelect" class="level-select"></div>
 
-      <div class="divider"><span>OU REJOINS TES AMIS</span></div>
+      <div class="divider"><span>MULTIPLAYER</span></div>
 
-      <label>Code de room</label>
+      <label>ROOM CODE</label>
       <input id="codeInput" maxlength="5" placeholder="CODE" style="text-transform:uppercase" />
       <div class="row">
-        <button class="btn-secondary" id="joinBtn">Rejoindre</button>
-        <button class="btn-secondary" id="createBtn">Créer une room</button>
+        <button class="btn-secondary" id="joinBtn">Join room</button>
+        <button class="btn-secondary" id="createBtn">Create room</button>
       </div>
       <div id="menuError"></div>
     </div>
@@ -64,7 +66,8 @@
 <div id="gameWrap">
   <canvas id="canvas"></canvas>
   <div id="hud">
-    <div class="pill" id="levelBadge">Niveau 1</div>
+    <div class="pill" id="levelBadge">LEVEL 01</div>
+    <div class="pill" id="timerBadge">00:00.00</div>
     <div class="pill" id="roomBadge">SOLO</div>
     <button class="pill iconbtn" id="pauseBtn">⏸</button>
   </div>
@@ -91,6 +94,7 @@
   <div id="mobileControls">
     <button id="btnGrapple">🪝</button>
     <button id="btnDash">⚡</button>
+    <button id="btnSlide">↓</button>
     <button id="btnJump">⬆</button>
   </div>
 </div>

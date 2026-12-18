@@ -14,6 +14,8 @@ const createBtn = document.getElementById("createBtn");
 const soloBtn = document.getElementById("soloBtn");
 const menuError = document.getElementById("menuError");
 const levelBadge = document.getElementById("levelBadge");
+const timerBadge = document.getElementById("timerBadge");
+const levelSelect = document.getElementById("levelSelect");
 const roomBadge = document.getElementById("roomBadge");
 const playersDiv = document.getElementById("players");
 const chatLog = document.getElementById("chatLog");
@@ -46,11 +48,11 @@ function toast(text, ms = 1400) {
 // ---------- Settings (persisted in localStorage) ----------
 const DEFAULT_KEYS = {
   left: "ArrowLeft", right: "ArrowRight", jump: "Space",
-  dash: "ShiftLeft", grapple: "KeyE", pause: "Escape",
+  slide: "ArrowDown", dash: "ShiftLeft", grapple: "KeyE", pause: "Escape",
 };
 const KEY_LABELS = {
   left: "Aller à gauche", right: "Aller à droite", jump: "Sauter / double-saut",
-  dash: "Dash", grapple: "Grappin (s'accrocher)", pause: "Pause",
+  slide: "Glissade / se baisser", dash: "Dash", grapple: "Grappin", pause: "Pause",
 };
 const PRETTY_KEY = (code) => {
   if (!code) return "—";
@@ -137,29 +139,14 @@ const stars = Array.from({ length: 140 }, () => ({
 }));
 function drawMenuBg(t) {
   const w = bgCanvas.width, h = bgCanvas.height;
-  const g = bgCtx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, "#131a3a");
-  g.addColorStop(0.55, "#0c1130");
-  g.addColorStop(1, "#06060f");
-  bgCtx.fillStyle = g;
-  bgCtx.fillRect(0, 0, w, h);
-  // glow blobs
-  bgCtx.save();
-  bgCtx.globalAlpha = 0.25;
-  const blob = (x, y, r, c) => { const gg = bgCtx.createRadialGradient(x, y, 0, x, y, r); gg.addColorStop(0, c); gg.addColorStop(1, "transparent"); bgCtx.fillStyle = gg; bgCtx.fillRect(x - r, y - r, r * 2, r * 2); };
-  blob(w * 0.2 + Math.sin(t * 0.0002) * 40, h * 0.3, 260, "#6c8cff");
-  blob(w * 0.8, h * 0.6 + Math.cos(t * 0.00018) * 30, 300, "#a15bff");
+  bgCtx.fillStyle = "#f4f4f1"; bgCtx.fillRect(0, 0, w, h);
+  bgCtx.save(); bgCtx.strokeStyle = "#deded9"; bgCtx.globalAlpha = .65; bgCtx.lineWidth = 1;
+  const offset = (t * .012) % 46;
+  for (let x = -46 + offset; x < w + 46; x += 46) { bgCtx.beginPath(); bgCtx.moveTo(x, 0); bgCtx.lineTo(x, h); bgCtx.stroke(); }
+  for (let y = 0; y < h; y += 46) { bgCtx.beginPath(); bgCtx.moveTo(0, y); bgCtx.lineTo(w, y); bgCtx.stroke(); }
   bgCtx.restore();
-  // stars
-  bgCtx.fillStyle = "#ffffff";
-  stars.forEach(st => {
-    const tw = 0.5 + 0.5 * Math.sin(t * 0.001 * st.s + st.x * 10);
-    bgCtx.globalAlpha = 0.3 + tw * 0.5;
-    bgCtx.beginPath();
-    bgCtx.arc(st.x * w, st.y * h, st.r, 0, Math.PI * 2);
-    bgCtx.fill();
-  });
-  bgCtx.globalAlpha = 1;
+  bgCtx.fillStyle = "rgba(237,75,66,.055)";
+  bgCtx.beginPath(); bgCtx.arc(w * .82, h * .18, Math.min(w,h) * .28, 0, Math.PI*2); bgCtx.fill();
 }
 let menuAnimRunning = true;
 function menuLoop(t) {
@@ -417,6 +404,24 @@ const LEVELS = [
 
 ];
 
+// OVO-inspired level select: fast access to every time-trial stage.
+if (levelSelect) {
+  levelSelect.innerHTML = "";
+  LEVELS.forEach((lvl, index) => {
+    const card = document.createElement("button");
+    card.className = "level-card";
+    card.innerHTML = `${String(index + 1).padStart(2, "0")}<span>${index < 5 ? "STARTER" : index < 8 ? "ADVANCED" : "EXPERT"}</span>`;
+    card.title = lvl.name;
+    card.addEventListener("click", () => {
+      myName = nameInput.value.trim() || "Joueur";
+      settings.name = myName; saveSettings();
+      if (socket && roomCode) { toast("Quitte la room pour jouer un niveau en solo."); return; }
+      startGame(index);
+    });
+    levelSelect.appendChild(card);
+  });
+}
+
 // ---------- Input ----------
 const keys = {};
 window.addEventListener("keydown", (e) => {
@@ -440,12 +445,13 @@ bindHold("btnLeft", "left");
 bindHold("btnRight", "right");
 bindHold("btnJump", "jump");
 bindHold("btnDash", "dash");
+if (document.getElementById("btnSlide")) bindHold("btnSlide", "slide");
 bindHold("btnGrapple", "grapple");
 
 // ---------- Player ----------
 const player = {
   x: 60, y: 460, w: 28, h: 40, vx: 0, vy: 0,
-  onGround: false, facing: 1, jumpsLeft: 1,
+  onGround: false, facing: 1, jumpsLeft: 1, coyote: 0, jumpBuffer: 0, wallDir: 0, sliding: false, slideTimer: 0,
   dashCooldown: 0, dashTime: 0, dashDir: 1,
   levelIndex: 0, spawn: { x: 60, y: 460 }, gravityFlipped: false,
   finished: false, grappling: false, anchor: null, ropeLen: 0,
@@ -476,8 +482,8 @@ let lastTime = 0;
 
 function currentLevel() { return LEVELS[player.levelIndex]; }
 function resetToSpawn() {
-  player.x = player.spawn.x; player.y = player.spawn.y; player.vx = 0; player.vy = 0;
-  player.gravityFlipped = false; player.grappling = false; player.anchor = null;
+  player.x = player.spawn.x; player.y = player.spawn.y; player.w = 28; player.h = 40; player.vx = 0; player.vy = 0;
+  player.gravityFlipped = false; player.grappling = false; player.anchor = null; player.coyote = 0; player.jumpBuffer = 0; player.sliding = false; player.wallDir = 0;
 }
 function loadLevel(i) {
   player.levelIndex = i;
@@ -485,16 +491,18 @@ function loadLevel(i) {
   player.spawn = { x: lvl.start.x, y: lvl.start.y };
   resetToSpawn();
   player.finished = false;
-  levelBadge.textContent = `Niveau ${i + 1} / ${LEVELS.length} — ${lvl.name}`;
+  levelBadge.textContent = `LEVEL ${String(i + 1).padStart(2,"0")} · ${lvl.name.toUpperCase()}`;
+  levelStartTime = performance.now(); currentRunTime = 0;
+  if (timerBadge) timerBadge.textContent = "00:00.00";
   toast(lvl.name);
   setTimeout(() => toast(lvl.mechanicLabel, 2200), 500);
 }
-function startGame() {
+function startGame(levelIndex = 0) {
   menuAnimRunning = false;
   menu.style.display = "none";
   gameWrap.style.display = "block";
   roomBadge.textContent = roomCode ? `ROOM ${roomCode}` : "SOLO";
-  loadLevel(0);
+  loadLevel(levelIndex);
   running = true; paused = false;
   lastTime = 0;
   requestAnimationFrame(loop);
@@ -516,8 +524,12 @@ quitBtn.onclick = () => {
 
 // ---------- Physics constants ----------
 const GRAVITY = 1700;
-const MOVE_SPEED = 320;
-const JUMP_VEL = 620;
+const MOVE_SPEED = 390;
+const JUMP_VEL = 690;
+const SLIDE_SPEED = 570;
+const WALL_JUMP_X = 430;
+const COYOTE_TIME = 0.105;
+const JUMP_BUFFER = 0.12;
 const DASH_SPEED = 900;
 const DASH_DURATION = 0.16;
 const DASH_COOLDOWN = 0.6;
@@ -586,6 +598,15 @@ function updateGrapple(lvl, dt) {
 function update(dt) {
   const lvl = currentLevel();
   updateParticles(dt);
+  player.coyote = player.onGround ? COYOTE_TIME : Math.max(0, player.coyote - dt);
+  player.jumpBuffer = keyDown("jump") && !player._jumpHeld ? JUMP_BUFFER : Math.max(0, player.jumpBuffer - dt);
+  player.sliding = keyDown("slide") && player.onGround && Math.abs(player.vx) > 100;
+  if (player.sliding && player.h > 24) { player.y += player.h - 24; player.h = 24; }
+  if (!player.sliding && player.h < 40) {
+    const standBox = { x: player.x, y: player.y - 16, w: player.w, h: 40 };
+    const solids = [...lvl.platforms, ...(lvl.movers || [])];
+    if (!solids.some(p => rectsOverlap(standBox, p))) { player.y -= 16; player.h = 40; }
+  }
 
   if (player.finished) {
     player.vx *= 0.9;
@@ -597,17 +618,26 @@ function update(dt) {
 
     const dashing = player.dashTime > 0;
     if (!dashing && !player.grappling) {
-      player.vx += (move * MOVE_SPEED - player.vx) * Math.min(1, dt * 10);
+      if (player.sliding) player.vx += (player.facing * SLIDE_SPEED - player.vx) * Math.min(1, dt * 5);
+      else {
+        player.vx += (move * MOVE_SPEED - player.vx) * Math.min(1, dt * (player.onGround ? 15 : 7));
+        if (!move && player.onGround) player.vx *= Math.pow(0.001, dt);
+      }
     }
 
     const jumpPressed = keyDown("jump");
-    if (!player.grappling) {
-      if (jumpPressed && !player._jumpHeld) {
-        if (player.jumpsLeft > 0) {
-          player.vy = player.gravityFlipped ? JUMP_VEL : -JUMP_VEL;
-          player.jumpsLeft -= 1;
-          spawnParticles(player.x + player.w / 2, player.y + player.h, 6, "#9ab3ff", 120, 0.35);
-        }
+    if (!player.grappling && player.jumpBuffer > 0) {
+      if (player.jumpsLeft > 0 || player.coyote > 0) {
+        player.vy = player.gravityFlipped ? JUMP_VEL : -JUMP_VEL;
+        player.jumpsLeft = Math.max(0, player.jumpsLeft - 1);
+        player.coyote = 0; player.jumpBuffer = 0;
+        spawnParticles(player.x + player.w / 2, player.y + player.h, 7, "#222222", 110, 0.28);
+      } else if (player.wallDir) {
+        player.vy = -JUMP_VEL * 0.92;
+        player.vx = -player.wallDir * WALL_JUMP_X;
+        player.facing = -player.wallDir;
+        player.wallDir = 0; player.jumpBuffer = 0;
+        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, 8, "#222222", 100, 0.3);
       }
     }
 
@@ -635,6 +665,7 @@ function update(dt) {
   updateMovers(lvl, dt);
   updateGrapple(lvl, dt);
 
+  player.wallDir = 0;
   player.x += player.vx * dt;
   resolveCollisions(lvl, "x");
   player.y += player.vy * dt;
@@ -661,8 +692,11 @@ function update(dt) {
 
   if (!player.finished && rectsOverlap(pbox, lvl.goal)) {
     player.finished = true;
-    spawnParticles(lvl.goal.x, lvl.goal.y, 30, "#ffe45b", 220, 0.8);
-    toast("🏁 Niveau terminé !", 1200);
+    const bestKey = `parkourRushBest_${player.levelIndex}`;
+    const previousBest = Number(localStorage.getItem(bestKey) || 0);
+    if (!previousBest || currentRunTime < previousBest) localStorage.setItem(bestKey, currentRunTime.toFixed(2));
+    spawnParticles(lvl.goal.x, lvl.goal.y, 30, "#222222", 220, 0.8);
+    toast(previousBest && previousBest <= currentRunTime ? `LEVEL CLEAR · ${currentRunTime.toFixed(2)}s` : `NEW BEST · ${currentRunTime.toFixed(2)}s`, 1400);
     setTimeout(() => {
       if (player.levelIndex < LEVELS.length - 1) loadLevel(player.levelIndex + 1);
       else toast("🎉 Tous les niveaux terminés !", 3000);
@@ -684,7 +718,7 @@ function update(dt) {
 let netSendTimer = 0;
 
 function respawnAtCheckpoint(lvl) {
-  player.x = player.spawn.x; player.y = player.spawn.y; player.vx = 0; player.vy = 0;
+  player.x = player.spawn.x; player.y = player.spawn.y; player.w = 28; player.h = 40; player.vx = 0; player.vy = 0;
   player.dashTime = 0; player.grappling = false; player.anchor = null;
   toast("💀 Oups !", 500);
 }
@@ -696,7 +730,8 @@ function resolveCollisions(lvl, axis) {
   for (const p of platforms) {
     if (!rectsOverlap(player, p)) continue;
     if (axis === "x") {
-      if (player.vx > 0) player.x = p.x - player.w; else if (player.vx < 0) player.x = p.x + p.w;
+      if (player.vx > 0) { player.x = p.x - player.w; player.wallDir = 1; }
+      else if (player.vx < 0) { player.x = p.x + p.w; player.wallDir = -1; }
       player.vx = 0;
     } else {
       if (!flipped) {
@@ -729,44 +764,38 @@ function drawRoundRect(x, y, w, h, r, color) {
   ctx.fill();
 }
 function drawPlatform(p) {
-  const grad = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
-  if (p.t === "ceil") { grad.addColorStop(0, "#bd83ff"); grad.addColorStop(1, "#533a91"); }
-  else { grad.addColorStop(0, "#55c8ff"); grad.addColorStop(1, "#263e83"); }
-  ctx.fillStyle = grad;
-  drawRoundRect(p.x, p.y, p.w, p.h, 6, grad);
-  ctx.save();
-  ctx.shadowColor = p.t === "ceil" ? "#b77aff" : "#38bfff";
-  ctx.shadowBlur = 13;
-  ctx.fillStyle = p.t === "ceil" ? "#d9b5ff" : "#9be7ff";
-  ctx.fillRect(p.x + 5, p.y, Math.max(0, p.w - 10), 3);
-  ctx.restore();
-  ctx.fillStyle = "rgba(255,255,255,0.09)";
-  ctx.fillRect(p.x + 4, p.y + 7, Math.max(0, p.w - 8), 2);
+  ctx.fillStyle = p.t === "ceil" ? "#777777" : "#202020";
+  ctx.fillRect(p.x, p.y, p.w, p.h);
+  ctx.fillStyle = "rgba(255,255,255,0.16)";
+  ctx.fillRect(p.x, p.y, p.w, 3);
 }
 
 let gameTime = 0;
+let levelStartTime = 0;
+let currentRunTime = 0;
 function render(dt) {
   gameTime += dt;
+  if (!player.finished && levelStartTime) {
+    currentRunTime = (performance.now() - levelStartTime) / 1000;
+    if (timerBadge) {
+      const m = Math.floor(currentRunTime / 60), sec = currentRunTime % 60;
+      timerBadge.textContent = `${String(m).padStart(2,"0")}:${sec.toFixed(2).padStart(5,"0")}`;
+    }
+  }
   const lvl = currentLevel();
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  g.addColorStop(0, "#111d3b"); g.addColorStop(0.55, "#10142b"); g.addColorStop(1, "#050812");
-  ctx.fillStyle = g; ctx.fillRect(0, 0, canvas.width, canvas.height);
-  // soft atmospheric light and a subtle moving grid
-  const glow = ctx.createRadialGradient(canvas.width * 0.72, canvas.height * 0.2, 10, canvas.width * 0.72, canvas.height * 0.2, canvas.width * 0.75);
-  glow.addColorStop(0, "rgba(44,150,255,0.18)"); glow.addColorStop(1, "rgba(44,150,255,0)");
-  ctx.fillStyle = glow; ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.save(); ctx.globalAlpha = 0.09; ctx.strokeStyle = "#70baff"; ctx.lineWidth = 1;
-  const gridOffset = (gameTime * 18) % 48;
-  for (let x = -48 + gridOffset; x < canvas.width + 48; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
-  for (let y = 0; y < canvas.height; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+  ctx.fillStyle = "#f4f4f1"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.save(); ctx.globalAlpha = 0.32; ctx.strokeStyle = "#d9d9d4"; ctx.lineWidth = 1;
+  const gridOffset = (gameTime * 9) % 44;
+  for (let x = -44 + gridOffset; x < canvas.width + 44; x += 44) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+  for (let y = 0; y < canvas.height; y += 44) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
   ctx.restore();
 
   // parallax hills
   ctx.save();
   ctx.translate(-cameraX * 0.3, 0);
-  ctx.fillStyle = "rgba(60,74,140,0.35)";
+  ctx.fillStyle = "rgba(0,0,0,0.035)";
   for (let i = -1; i < 6; i++) {
     const bx = i * 500;
     ctx.beginPath();
@@ -779,23 +808,23 @@ function render(dt) {
   ctx.translate(-cameraX, 0);
 
   for (const z of (lvl.flipZones || [])) {
-    ctx.fillStyle = "rgba(170, 90, 255, 0.12)";
+    ctx.fillStyle = "rgba(30, 30, 30, 0.06)";
     ctx.fillRect(z.x, z.y, z.w, z.h);
-    ctx.strokeStyle = "rgba(170, 90, 255, 0.5)"; ctx.setLineDash([8, 6]);
+    ctx.strokeStyle = "rgba(30, 30, 30, 0.35)"; ctx.setLineDash([8, 6]);
     ctx.strokeRect(z.x, z.y, z.w, z.h); ctx.setLineDash([]);
   }
 
   for (const p of lvl.platforms) drawPlatform(p);
   for (const m of (lvl.movers || [])) {
-    drawRoundRect(m.x, m.y, m.w, m.h, 6, "#ffb14d");
+    drawRoundRect(m.x, m.y, m.w, m.h, 2, "#777777");
     ctx.fillStyle = "rgba(255,255,255,0.2)"; ctx.fillRect(m.x, m.y, m.w, 4);
   }
   for (const b of (lvl.bounces || [])) {
     const bob = Math.sin(gameTime * 6) * 2;
-    drawRoundRect(b.x, b.y + bob, b.w, b.h, 8, "#4dffb1");
+    drawRoundRect(b.x, b.y + bob, b.w, b.h, 3, "#e5b72d");
   }
 
-  ctx.fillStyle = "#ff4d4d";
+  ctx.fillStyle = "#ed4b42";
   for (const s of (lvl.spikes || [])) {
     const count = Math.max(1, Math.round(s.w / 20)); const sw = s.w / count;
     for (let i = 0; i < count; i++) {
@@ -819,9 +848,9 @@ function render(dt) {
     ctx.setLineDash([]);
   }
 
-  drawRoundRect(lvl.goal.x, lvl.goal.y, lvl.goal.w, lvl.goal.h, 8, "#ffe45b");
-  ctx.fillStyle = "#0b0f1f"; ctx.font = "bold 28px Arial"; ctx.textAlign = "center";
-  ctx.fillText("🏁", lvl.goal.x + lvl.goal.w / 2, lvl.goal.y + lvl.goal.h / 2 + 10);
+  drawRoundRect(lvl.goal.x, lvl.goal.y, lvl.goal.w, lvl.goal.h, 2, "#24a56a");
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 16px Arial"; ctx.textAlign = "center";
+  ctx.fillText("FIN", lvl.goal.x + lvl.goal.w / 2, lvl.goal.y + lvl.goal.h / 2 + 5);
 
   // particles
   particles.forEach(p => {
@@ -840,54 +869,34 @@ function render(dt) {
   });
 
   // my player
-  drawCharacter(player.x, player.y, "#6c8cff", player.facing, player.gravityFlipped ? -1 : 1, null, true);
+  drawCharacter(player.x, player.y, "#171717", player.facing, player.gravityFlipped ? -1 : 1, null, true);
 
   ctx.restore();
 }
 
 function drawCharacter(x, y, color, facing, flip, name, isMe = false) {
-  const w = 28, h = 40;
+  const h = isMe && player.h < 30 ? 20 : 36;
   ctx.save();
-  ctx.translate(x + w / 2, y + h / 2);
+  ctx.translate(x + 14, y + (h < 30 ? 12 : 20));
   if (flip < 0) ctx.scale(1, -1);
   if (facing < 0) ctx.scale(-1, 1);
-
-  // soft character glow
-  ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = isMe ? 24 : 12;
-  ctx.fillStyle = color; ctx.globalAlpha = 0.18;
-  ctx.beginPath(); ctx.ellipse(0, 2, 18, 24, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-
-  // legs
-  const swing = isMe ? Math.sin(player.legPhase) * 8 : Math.sin(gameTime * 8) * 4;
-  ctx.strokeStyle = shade(color, -30); ctx.lineWidth = 5; ctx.lineCap = "round";
-  ctx.beginPath(); ctx.moveTo(-6, 10); ctx.lineTo(-6 + swing * 0.3, 20); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(6, 10); ctx.lineTo(6 - swing * 0.3, 20); ctx.stroke();
-
-  // body
-  const grad = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
-  grad.addColorStop(0, shade(color, 25)); grad.addColorStop(1, shade(color, -15));
-  ctx.fillStyle = grad;
+  ctx.fillStyle = isMe ? "#171717" : (color || "#555");
   ctx.beginPath();
-  ctx.moveTo(-w / 2 + 6, -h / 2);
-  ctx.arcTo(w / 2, -h / 2, w / 2, -h / 2 + 6, 6);
-  ctx.arcTo(w / 2, h / 2, w / 2 - 6, h / 2, 6);
-  ctx.arcTo(-w / 2, h / 2, -w / 2, h / 2 - 6, 6);
-  ctx.arcTo(-w / 2, -h / 2, w / 2, -h / 2, 6);
-  ctx.closePath(); ctx.fill();
-
-  // visor / face
-  ctx.fillStyle = "rgba(255,255,255,0.85)";
-  ctx.beginPath(); ctx.ellipse(4, -8, 7, 5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#0b0f1f";
-  ctx.beginPath(); ctx.arc(6, -8, 2.2, 0, Math.PI * 2); ctx.fill();
-
-  ctx.restore();
-
-  if (name) {
-    ctx.fillStyle = "#fff"; ctx.font = "bold 12px Arial"; ctx.textAlign = "center";
-    ctx.fillText(name, x + w / 2, y - 10);
+  if (h < 30) ctx.roundRect(-17, -8, 34, 16, 8);
+  else {
+    ctx.roundRect(-9, -18, 18, 30, 8);
+    ctx.moveTo(8, -20); ctx.arc(0, -21, 8, 0, Math.PI * 2);
   }
+  ctx.fill();
+  if (h >= 30) {
+    ctx.fillStyle = "#f7f7f7"; ctx.beginPath(); ctx.arc(3, -23, 2, 0, Math.PI * 2); ctx.fill();
+    const swing = isMe && Math.abs(player.vx) > 35 ? Math.sin(player.legPhase) * 5 : 0;
+    ctx.strokeStyle = isMe ? "#171717" : (color || "#555"); ctx.lineWidth = 5; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-4, 8); ctx.lineTo(-7 + swing, 17); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(4, 8); ctx.lineTo(7 - swing, 17); ctx.stroke();
+  }
+  ctx.restore();
+  if (name) { ctx.fillStyle = "#242424"; ctx.font = "600 11px Arial"; ctx.textAlign = "center"; ctx.fillText(name, x + 14, y - 10); }
 }
 function shade(hex, amt) {
   try {
