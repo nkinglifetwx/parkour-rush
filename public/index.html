@@ -1,1 +1,55 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Parkour Rush — multijoueur</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
 
+<div id="menu">
+  <div class="panel">
+    <h1>🏃 Parkour Rush</h1>
+    <p class="sub">Niveaux de parkour, une mécanique différente à chaque fois. Joue seul ou avec tes potes dans une room.</p>
+    <label>Ton pseudo</label>
+    <input id="nameInput" maxlength="14" placeholder="Pseudo" />
+    <div class="row">
+      <div>
+        <label>Rejoindre une room</label>
+        <input id="codeInput" maxlength="5" placeholder="CODE" style="text-transform:uppercase" />
+      </div>
+    </div>
+    <button class="btn-primary" id="joinBtn">Rejoindre la room</button>
+    <button class="btn-secondary" id="createBtn">Créer une nouvelle room</button>
+    <button class="btn-secondary" id="soloBtn">Jouer en solo</button>
+    <div id="menuError"></div>
+  </div>
+</div>
+
+<div id="gameWrap">
+  <canvas id="canvas"></canvas>
+  <div id="hud">
+    <div class="pill" id="levelBadge">Niveau 1</div>
+    <div class="pill" id="roomBadge">SOLO</div>
+  </div>
+  <div id="players"></div>
+  <div id="chatBox">
+    <div id="chatLog"></div>
+    <input id="chatInput" placeholder="Appuie sur Entrée pour écrire..." maxlength="140" />
+  </div>
+  <div id="toast"></div>
+  <div id="mobileLeftRight">
+    <button id="btnLeft">◀</button>
+    <button id="btnRight">▶</button>
+  </div>
+  <div id="mobileControls">
+    <button id="btnDash">⚡</button>
+    <button id="btnJump">⬆</button>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
