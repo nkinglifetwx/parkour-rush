@@ -8,22 +8,49 @@
 </head>
 <body>
 
+<canvas id="bgCanvas"></canvas>
+
 <div id="menu">
-  <div class="panel">
-    <h1>🏃 Parkour Rush</h1>
-    <p class="sub">Niveaux de parkour, une mécanique différente à chaque fois. Joue seul ou avec tes potes dans une room.</p>
-    <label>Ton pseudo</label>
-    <input id="nameInput" maxlength="14" placeholder="Pseudo" />
-    <div class="row">
+  <div class="panel bigpanel">
+    <div class="brand">
+      <div class="logo">🏃</div>
       <div>
-        <label>Rejoindre une room</label>
-        <input id="codeInput" maxlength="5" placeholder="CODE" style="text-transform:uppercase" />
+        <h1>Parkour Rush</h1>
+        <p class="sub">Parkour, grappin, gravité — seul ou avec tes potes dans une room.</p>
       </div>
     </div>
-    <button class="btn-primary" id="joinBtn">Rejoindre la room</button>
-    <button class="btn-secondary" id="createBtn">Créer une nouvelle room</button>
-    <button class="btn-secondary" id="soloBtn">Jouer en solo</button>
-    <div id="menuError"></div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="play">Jouer</button>
+      <button class="tab" data-tab="settings">Réglages</button>
+    </div>
+
+    <div class="tabpane" id="tab-play">
+      <label>Ton pseudo</label>
+      <input id="nameInput" maxlength="14" placeholder="Pseudo" />
+
+      <div class="quickplay">
+        <button class="btn-primary" id="soloBtn">▶ Jouer en solo</button>
+      </div>
+
+      <div class="divider"><span>ou entre amis</span></div>
+
+      <label>Code de room</label>
+      <input id="codeInput" maxlength="5" placeholder="CODE" style="text-transform:uppercase" />
+      <div class="row">
+        <button class="btn-secondary" id="joinBtn">Rejoindre</button>
+        <button class="btn-secondary" id="createBtn">Créer une room</button>
+      </div>
+      <div id="menuError"></div>
+    </div>
+
+    <div class="tabpane hidden" id="tab-settings">
+      <p class="sub" style="margin-top:0">Clique sur une touche puis appuie sur la nouvelle touche voulue. Tout est sauvegardé automatiquement sur cet appareil.</p>
+      <div class="keybind-list" id="keybindList"></div>
+      <div class="row" style="margin-top:18px">
+        <button class="btn-secondary" id="resetKeysBtn">Réinitialiser les touches</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -32,6 +59,7 @@
   <div id="hud">
     <div class="pill" id="levelBadge">Niveau 1</div>
     <div class="pill" id="roomBadge">SOLO</div>
+    <button class="pill iconbtn" id="pauseBtn">⏸</button>
   </div>
   <div id="players"></div>
   <div id="chatBox">
@@ -39,11 +67,22 @@
     <input id="chatInput" placeholder="Appuie sur Entrée pour écrire..." maxlength="140" />
   </div>
   <div id="toast"></div>
+
+  <div id="pauseOverlay" class="hidden">
+    <div class="panel">
+      <h2>Pause</h2>
+      <div class="keybind-list" id="keybindListPause"></div>
+      <button class="btn-primary" id="resumeBtn">Reprendre</button>
+      <button class="btn-secondary" id="quitBtn">Quitter vers le menu</button>
+    </div>
+  </div>
+
   <div id="mobileLeftRight">
     <button id="btnLeft">◀</button>
     <button id="btnRight">▶</button>
   </div>
   <div id="mobileControls">
+    <button id="btnGrapple">🪝</button>
     <button id="btnDash">⚡</button>
     <button id="btnJump">⬆</button>
   </div>

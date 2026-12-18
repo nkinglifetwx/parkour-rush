@@ -5,6 +5,8 @@ const menu = document.getElementById("menu");
 const gameWrap = document.getElementById("gameWrap");
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
+const bgCanvas = document.getElementById("bgCanvas");
+const bgCtx = bgCanvas.getContext("2d");
 const nameInput = document.getElementById("nameInput");
 const codeInput = document.getElementById("codeInput");
 const joinBtn = document.getElementById("joinBtn");
@@ -17,10 +19,19 @@ const playersDiv = document.getElementById("players");
 const chatLog = document.getElementById("chatLog");
 const chatInput = document.getElementById("chatInput");
 const toastEl = document.getElementById("toast");
+const pauseBtn = document.getElementById("pauseBtn");
+const pauseOverlay = document.getElementById("pauseOverlay");
+const resumeBtn = document.getElementById("resumeBtn");
+const quitBtn = document.getElementById("quitBtn");
+const keybindList = document.getElementById("keybindList");
+const keybindListPause = document.getElementById("keybindListPause");
+const resetKeysBtn = document.getElementById("resetKeysBtn");
 
 function resize() {
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
+  bgCanvas.width = window.innerWidth;
+  bgCanvas.height = window.innerHeight;
 }
 window.addEventListener("resize", resize);
 resize();
@@ -32,21 +43,144 @@ function toast(text, ms = 1400) {
   toast._t = setTimeout(() => toastEl.classList.remove("show"), ms);
 }
 
+// ---------- Settings (persisted in localStorage) ----------
+const DEFAULT_KEYS = {
+  left: "ArrowLeft", right: "ArrowRight", jump: "Space",
+  dash: "ShiftLeft", grapple: "KeyE", pause: "Escape",
+};
+const KEY_LABELS = {
+  left: "Aller à gauche", right: "Aller à droite", jump: "Sauter / double-saut",
+  dash: "Dash", grapple: "Grappin (s'accrocher)", pause: "Pause",
+};
+const PRETTY_KEY = (code) => {
+  if (!code) return "—";
+  const map = { Space: "Espace", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓",
+    ShiftLeft: "Shift G", ShiftRight: "Shift D", Escape: "Échap" };
+  if (map[code]) return map[code];
+  if (code.startsWith("Key")) return code.slice(3);
+  if (code.startsWith("Digit")) return code.slice(5);
+  return code;
+};
+
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem("parkourRushSettings");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return { keys: { ...DEFAULT_KEYS, ...(parsed.keys || {}) }, name: parsed.name || "" };
+    }
+  } catch (e) {}
+  return { keys: { ...DEFAULT_KEYS }, name: "" };
+}
+function saveSettings() {
+  localStorage.setItem("parkourRushSettings", JSON.stringify(settings));
+}
+const settings = loadSettings();
+if (settings.name) nameInput.value = settings.name;
+nameInput.addEventListener("input", () => { settings.name = nameInput.value; saveSettings(); });
+
+function buildKeybindRows(container) {
+  container.innerHTML = "";
+  Object.keys(DEFAULT_KEYS).forEach((action) => {
+    const row = document.createElement("div");
+    row.className = "keyrow";
+    const label = document.createElement("span");
+    label.className = "klabel";
+    label.textContent = KEY_LABELS[action];
+    const btn = document.createElement("button");
+    btn.className = "kbtn";
+    btn.textContent = PRETTY_KEY(settings.keys[action]);
+    btn.onclick = () => {
+      document.querySelectorAll(".kbtn.listening").forEach(b => b.classList.remove("listening"));
+      btn.classList.add("listening");
+      btn.textContent = "...";
+      const handler = (e) => {
+        e.preventDefault();
+        settings.keys[action] = e.code;
+        saveSettings();
+        btn.textContent = PRETTY_KEY(e.code);
+        btn.classList.remove("listening");
+        window.removeEventListener("keydown", handler, true);
+        buildKeybindRows(keybindList);
+        buildKeybindRows(keybindListPause);
+      };
+      window.addEventListener("keydown", handler, true);
+    };
+    row.appendChild(label);
+    row.appendChild(btn);
+    container.appendChild(row);
+  });
+}
+buildKeybindRows(keybindList);
+buildKeybindRows(keybindListPause);
+resetKeysBtn.onclick = () => {
+  settings.keys = { ...DEFAULT_KEYS };
+  saveSettings();
+  buildKeybindRows(keybindList);
+  buildKeybindRows(keybindListPause);
+  toast("Touches réinitialisées");
+};
+
+// tabs
+document.querySelectorAll(".tab").forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    tab.classList.add("active");
+    document.querySelectorAll(".tabpane").forEach(p => p.classList.add("hidden"));
+    document.getElementById("tab-" + tab.dataset.tab).classList.remove("hidden");
+  };
+});
+
+// ---------- Animated menu background (parallax) ----------
+const stars = Array.from({ length: 140 }, () => ({
+  x: Math.random(), y: Math.random(), r: Math.random() * 1.6 + 0.3, s: Math.random() * 0.4 + 0.1,
+}));
+function drawMenuBg(t) {
+  const w = bgCanvas.width, h = bgCanvas.height;
+  const g = bgCtx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, "#131a3a");
+  g.addColorStop(0.55, "#0c1130");
+  g.addColorStop(1, "#06060f");
+  bgCtx.fillStyle = g;
+  bgCtx.fillRect(0, 0, w, h);
+  // glow blobs
+  bgCtx.save();
+  bgCtx.globalAlpha = 0.25;
+  const blob = (x, y, r, c) => { const gg = bgCtx.createRadialGradient(x, y, 0, x, y, r); gg.addColorStop(0, c); gg.addColorStop(1, "transparent"); bgCtx.fillStyle = gg; bgCtx.fillRect(x - r, y - r, r * 2, r * 2); };
+  blob(w * 0.2 + Math.sin(t * 0.0002) * 40, h * 0.3, 260, "#6c8cff");
+  blob(w * 0.8, h * 0.6 + Math.cos(t * 0.00018) * 30, 300, "#a15bff");
+  bgCtx.restore();
+  // stars
+  bgCtx.fillStyle = "#ffffff";
+  stars.forEach(st => {
+    const tw = 0.5 + 0.5 * Math.sin(t * 0.001 * st.s + st.x * 10);
+    bgCtx.globalAlpha = 0.3 + tw * 0.5;
+    bgCtx.beginPath();
+    bgCtx.arc(st.x * w, st.y * h, st.r, 0, Math.PI * 2);
+    bgCtx.fill();
+  });
+  bgCtx.globalAlpha = 1;
+}
+let menuAnimRunning = true;
+function menuLoop(t) {
+  if (!menuAnimRunning) return;
+  drawMenuBg(t);
+  requestAnimationFrame(menuLoop);
+}
+requestAnimationFrame(menuLoop);
+
 // ---------- Networking ----------
 let socket = null;
 let roomCode = null;
 let myId = null;
 let myName = "Joueur";
-let remotePlayers = {}; // id -> {x,y,color,name,level,finished,anim}
+let remotePlayers = {};
 
 function connectSocket() {
   socket = io();
   socket.on("playerJoined", (p) => { remotePlayers[p.id] = p; renderPlayerList(); toast(`${p.name} a rejoint !`); });
   socket.on("playerLeft", (id) => { if (remotePlayers[id]) toast(`${remotePlayers[id].name} est parti.`); delete remotePlayers[id]; renderPlayerList(); });
-  socket.on("playerState", (s) => {
-    if (!remotePlayers[s.id]) return;
-    Object.assign(remotePlayers[s.id], s);
-  });
+  socket.on("playerState", (s) => { if (!remotePlayers[s.id]) return; Object.assign(remotePlayers[s.id], s); });
   socket.on("chat", ({ name, msg }) => {
     const d = document.createElement("div");
     d.textContent = `${name}: ${msg}`;
@@ -74,11 +208,9 @@ setInterval(renderPlayerList, 1000);
 // ---------- Menu actions ----------
 createBtn.onclick = () => {
   myName = nameInput.value.trim() || "Joueur";
+  settings.name = myName; saveSettings();
   if (!socket) connectSocket();
-  socket.emit("createRoom", myName, ({ code }) => {
-    codeInput.value = code;
-    doJoin(code);
-  });
+  socket.emit("createRoom", myName, ({ code }) => { codeInput.value = code; doJoin(code); });
 };
 joinBtn.onclick = () => {
   const code = codeInput.value.trim().toUpperCase();
@@ -88,16 +220,15 @@ joinBtn.onclick = () => {
 };
 soloBtn.onclick = () => {
   myName = nameInput.value.trim() || "Joueur";
+  settings.name = myName; saveSettings();
   startGame();
 };
-
 function doJoin(code) {
   myName = nameInput.value.trim() || "Joueur";
+  settings.name = myName; saveSettings();
   socket.emit("joinRoom", { code, name: myName }, (res) => {
     if (res.error) { menuError.textContent = res.error; return; }
-    roomCode = code;
-    myId = res.you;
-    remotePlayers = {};
+    roomCode = code; myId = res.you; remotePlayers = {};
     Object.values(res.players).forEach(p => { if (p.id !== myId) remotePlayers[p.id] = p; });
     startGame();
   });
@@ -105,216 +236,162 @@ function doJoin(code) {
 
 chatInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter") {
-    if (chatInput.value.trim() && socket && roomCode) {
-      socket.emit("chat", chatInput.value.trim());
-    }
-    chatInput.value = "";
-    chatInput.blur();
-    chatInput.style.display = "none";
-  } else if (e.key === "Escape") {
-    chatInput.value = ""; chatInput.style.display = "none"; chatInput.blur();
-  }
+    if (chatInput.value.trim() && socket && roomCode) socket.emit("chat", chatInput.value.trim());
+    chatInput.value = ""; chatInput.blur(); chatInput.style.display = "none";
+  } else if (e.key === "Escape") { chatInput.value = ""; chatInput.style.display = "none"; chatInput.blur(); }
 });
 
 // ---------- Levels ----------
-// Coordinates in world pixels. Ground plane at y=560 by default.
 const GROUND_Y = 560;
 
 const LEVELS = [
   {
-    name: "Premiers pas",
-    mechanicLabel: "Cours et saute",
-    doubleJump: false, dash: false,
-    width: 3000, height: 650,
-    start: { x: 60, y: 460 },
-    checkpoints: [700, 1500, 2200],
+    name: "Premiers pas", mechanicLabel: "Cours et saute",
+    doubleJump: false, dash: false, grapple: false,
+    width: 3000, height: 650, start: { x: 60, y: 460 }, checkpoints: [700, 1500, 2200],
     platforms: [
-      { x: 0, y: GROUND_Y, w: 500, h: 90, t: "solid" },
-      { x: 600, y: GROUND_Y, w: 220, h: 90, t: "solid" },
-      { x: 900, y: 470, w: 140, h: 24, t: "solid" },
-      { x: 1120, y: 400, w: 120, h: 24, t: "solid" },
-      { x: 1320, y: GROUND_Y, w: 300, h: 90, t: "solid" },
-      { x: 1720, y: 480, w: 100, h: 24, t: "solid" },
-      { x: 1900, y: 420, w: 100, h: 24, t: "solid" },
-      { x: 2080, y: 360, w: 100, h: 24, t: "solid" },
-      { x: 2260, y: GROUND_Y, w: 740, h: 90, t: "solid" },
+      { x: 0, y: GROUND_Y, w: 500, h: 90 }, { x: 600, y: GROUND_Y, w: 220, h: 90 },
+      { x: 900, y: 470, w: 140, h: 24 }, { x: 1120, y: 400, w: 120, h: 24 },
+      { x: 1320, y: GROUND_Y, w: 300, h: 90 }, { x: 1720, y: 480, w: 100, h: 24 },
+      { x: 1900, y: 420, w: 100, h: 24 }, { x: 2080, y: 360, w: 100, h: 24 },
+      { x: 2260, y: GROUND_Y, w: 740, h: 90 },
     ],
-    spikes: [
-      { x: 500, y: GROUND_Y - 20, w: 100, h: 20 },
-      { x: 820, y: GROUND_Y - 20, w: 80, h: 20 },
-      { x: 1620, y: GROUND_Y - 20, w: 100, h: 20 },
-    ],
-    bounces: [],
-    movers: [],
-    flipZones: [],
+    spikes: [{ x: 500, y: GROUND_Y - 20, w: 100, h: 20 }, { x: 820, y: GROUND_Y - 20, w: 80, h: 20 }, { x: 1620, y: GROUND_Y - 20, w: 100, h: 20 }],
+    bounces: [], movers: [], flipZones: [], anchors: [],
     goal: { x: 2850, y: GROUND_Y - 70, w: 60, h: 70 },
   },
   {
-    name: "Double saut",
-    mechanicLabel: "Double saut débloqué (ESPACE deux fois)",
-    doubleJump: true, dash: false,
-    width: 3200, height: 650,
-    start: { x: 60, y: 460 },
-    checkpoints: [900, 1800, 2500],
+    name: "Double saut", mechanicLabel: "Double saut débloqué",
+    doubleJump: true, dash: false, grapple: false,
+    width: 3200, height: 650, start: { x: 60, y: 460 }, checkpoints: [900, 1800, 2500],
     platforms: [
-      { x: 0, y: GROUND_Y, w: 300, h: 90, t: "solid" },
-      { x: 420, y: 480, w: 90, h: 20, t: "solid" },
-      { x: 600, y: 390, w: 90, h: 20, t: "solid" },
-      { x: 800, y: 300, w: 90, h: 20, t: "solid" },
-      { x: 1000, y: 420, w: 90, h: 20, t: "solid" },
-      { x: 1250, y: GROUND_Y, w: 250, h: 90, t: "solid" },
-      { x: 1620, y: 470, w: 80, h: 20, t: "solid" },
-      { x: 1820, y: 380, w: 80, h: 20, t: "solid" },
-      { x: 2020, y: 290, w: 80, h: 20, t: "solid" },
-      { x: 2220, y: 380, w: 80, h: 20, t: "solid" },
-      { x: 2420, y: 470, w: 80, h: 20, t: "solid" },
-      { x: 2650, y: GROUND_Y, w: 550, h: 90, t: "solid" },
+      { x: 0, y: GROUND_Y, w: 300, h: 90 }, { x: 420, y: 480, w: 90, h: 20 }, { x: 600, y: 390, w: 90, h: 20 },
+      { x: 800, y: 300, w: 90, h: 20 }, { x: 1000, y: 420, w: 90, h: 20 }, { x: 1250, y: GROUND_Y, w: 250, h: 90 },
+      { x: 1620, y: 470, w: 80, h: 20 }, { x: 1820, y: 380, w: 80, h: 20 }, { x: 2020, y: 290, w: 80, h: 20 },
+      { x: 2220, y: 380, w: 80, h: 20 }, { x: 2420, y: 470, w: 80, h: 20 }, { x: 2650, y: GROUND_Y, w: 550, h: 90 },
     ],
-    spikes: [
-      { x: 300, y: GROUND_Y - 20, w: 1150 - 300, h: 20 },
-      { x: 1500, y: GROUND_Y - 20, w: 120, h: 20 },
-      { x: 2080, y: 560, w: 2650 - 2080, h: 20 },
-    ],
-    bounces: [],
-    movers: [],
-    flipZones: [],
+    spikes: [{ x: 300, y: GROUND_Y - 20, w: 850, h: 20 }, { x: 1500, y: GROUND_Y - 20, w: 120, h: 20 }, { x: 2080, y: 560, w: 570, h: 20 }],
+    bounces: [], movers: [], flipZones: [], anchors: [],
     goal: { x: 3120, y: GROUND_Y - 70, w: 60, h: 70 },
   },
   {
-    name: "Dash",
-    mechanicLabel: "Dash débloqué (MAJ / SHIFT pour foncer)",
-    doubleJump: true, dash: true,
-    width: 3300, height: 650,
-    start: { x: 60, y: 460 },
-    checkpoints: [1000, 2000, 2700],
+    name: "Dash & Grappin", mechanicLabel: "Dash (touche dédiée) + Grappin pour swinguer",
+    doubleJump: true, dash: true, grapple: true,
+    width: 3500, height: 700, start: { x: 60, y: 460 }, checkpoints: [1000, 2100, 2900],
     platforms: [
-      { x: 0, y: GROUND_Y, w: 420, h: 90, t: "solid" },
-      { x: 900, y: GROUND_Y, w: 400, h: 90, t: "solid" },
-      { x: 1500, y: GROUND_Y, w: 60, h: 90, t: "solid" },
-      { x: 1750, y: GROUND_Y, w: 60, h: 90, t: "solid" },
-      { x: 2000, y: GROUND_Y, w: 500, h: 90, t: "solid" },
-      { x: 2650, y: 430, w: 120, h: 24, t: "solid" },
-      { x: 2950, y: GROUND_Y, w: 350, h: 90, t: "solid" },
+      { x: 0, y: GROUND_Y, w: 420, h: 90 }, { x: 900, y: GROUND_Y, w: 250, h: 90 },
+      { x: 2350, y: GROUND_Y, w: 250, h: 90 }, { x: 2950, y: GROUND_Y, w: 550, h: 90 },
     ],
-    // big gaps (no ground) force a dash-jump between 420-900 and 1560-1750 and 1810-2000
     spikes: [
-      { x: 1560, y: GROUND_Y - 20, w: 1750 - 1560, h: 20 },
-      { x: 1810, y: GROUND_Y - 20, w: 2000 - 1810, h: 20 },
+      { x: 420, y: GROUND_Y - 20, w: 480, h: 20 },
+      { x: 1150, y: GROUND_Y - 20, w: 1200, h: 20 },
     ],
-    bounces: [],
-    movers: [],
+    bounces: [], movers: [],
+    anchors: [
+      { x: 1350, y: 160 }, { x: 1750, y: 140 }, { x: 2150, y: 180 },
+    ],
     flipZones: [],
-    crumble: [
-      { x: 2500, y: GROUND_Y, w: 150, h: 90 }, // breakable wall-ish platform demo (acts solid, decorative cue to dash through gap above)
-    ],
-    goal: { x: 3220, y: GROUND_Y - 70, w: 60, h: 70 },
+    goal: { x: 3400, y: GROUND_Y - 70, w: 60, h: 70 },
   },
   {
-    name: "Plateformes & rebonds",
-    mechanicLabel: "Plateformes mobiles et pads de rebond",
-    doubleJump: true, dash: true,
-    width: 3400, height: 700,
-    start: { x: 60, y: 460 },
-    checkpoints: [1100, 2100, 2900],
+    name: "Plateformes & rebonds", mechanicLabel: "Plateformes mobiles, rebonds et grappin",
+    doubleJump: true, dash: true, grapple: true,
+    width: 3400, height: 700, start: { x: 60, y: 460 }, checkpoints: [1100, 2100, 2900],
     platforms: [
-      { x: 0, y: GROUND_Y, w: 350, h: 90, t: "solid" },
-      { x: 1250, y: GROUND_Y, w: 300, h: 90, t: "solid" },
-      { x: 2000, y: GROUND_Y, w: 300, h: 90, t: "solid" },
-      { x: 2750, y: GROUND_Y, w: 650, h: 90, t: "solid" },
+      { x: 0, y: GROUND_Y, w: 350, h: 90 }, { x: 1250, y: GROUND_Y, w: 300, h: 90 },
+      { x: 2000, y: GROUND_Y, w: 300, h: 90 }, { x: 2750, y: GROUND_Y, w: 650, h: 90 },
     ],
-    spikes: [
-      { x: 350, y: GROUND_Y - 20, w: 900, h: 20 },
-      { x: 1550, y: GROUND_Y - 20, w: 450, h: 20 },
-      { x: 2300, y: GROUND_Y - 20, w: 450, h: 20 },
-    ],
-    bounces: [
-      { x: 500, y: GROUND_Y - 24, w: 70, h: 24 },
-    ],
+    spikes: [{ x: 350, y: GROUND_Y - 20, w: 900, h: 20 }, { x: 1550, y: GROUND_Y - 20, w: 450, h: 20 }, { x: 2300, y: GROUND_Y - 20, w: 450, h: 20 }],
+    bounces: [{ x: 500, y: GROUND_Y - 24, w: 70, h: 24 }],
     movers: [
       { x: 700, y: 430, w: 110, h: 22, ax: 700, ay: 430, bx: 1000, by: 430, speed: 0.0012, t: 0 },
       { x: 1700, y: 480, w: 100, h: 22, ax: 1700, ay: 480, bx: 1700, by: 300, speed: 0.0016, t: 0 },
       { x: 2450, y: 440, w: 110, h: 22, ax: 2450, ay: 440, bx: 2700, by: 440, speed: 0.0014, t: 0 },
     ],
+    anchors: [{ x: 1900, y: 170 }],
     flipZones: [],
     goal: { x: 3320, y: GROUND_Y - 70, w: 60, h: 70 },
   },
   {
-    name: "Gravité inversée",
-    mechanicLabel: "Zones violettes = gravité inversée",
-    doubleJump: true, dash: true,
-    width: 3400, height: 760,
-    start: { x: 60, y: 460 },
-    checkpoints: [1200, 2200, 3000],
+    name: "Gravité inversée", mechanicLabel: "Zones violettes = gravité inversée",
+    doubleJump: true, dash: true, grapple: true,
+    width: 3400, height: 760, start: { x: 60, y: 460 }, checkpoints: [1200, 2200, 3000],
     platforms: [
-      { x: 0, y: GROUND_Y, w: 400, h: 90, t: "solid" },
-      { x: 700, y: GROUND_Y, w: 300, h: 90, t: "solid" },
-      // ceiling platforms for flip zone 1
-      { x: 1150, y: 90, w: 500, h: 30, t: "ceil" },
-      { x: 1750, y: GROUND_Y, w: 350, h: 90, t: "solid" },
-      { x: 2250, y: 90, w: 400, h: 30, t: "ceil" },
-      { x: 2750, y: GROUND_Y, w: 650, h: 90, t: "solid" },
+      { x: 0, y: GROUND_Y, w: 400, h: 90 }, { x: 700, y: GROUND_Y, w: 300, h: 90 },
+      { x: 1150, y: 90, w: 500, h: 30, t: "ceil" }, { x: 1750, y: GROUND_Y, w: 350, h: 90 },
+      { x: 2250, y: 90, w: 400, h: 30, t: "ceil" }, { x: 2750, y: GROUND_Y, w: 650, h: 90 },
     ],
-    spikes: [
-      { x: 400, y: GROUND_Y - 20, w: 300, h: 20 },
-      { x: 2100, y: GROUND_Y - 20, w: 150, h: 20 },
-    ],
+    spikes: [{ x: 400, y: GROUND_Y - 20, w: 300, h: 20 }, { x: 2100, y: GROUND_Y - 20, w: 150, h: 20 }],
     bounces: [],
-    movers: [
-      { x: 1950, y: 300, w: 90, h: 20, ax: 1950, ay: 150, bx: 1950, by: 480, speed: 0.001, t: 0 },
-    ],
-    flipZones: [
-      { x: 1000, y: 0, w: 900, h: 760 },
-      { x: 2150, y: 0, w: 700, h: 760 },
-    ],
+    movers: [{ x: 1950, y: 300, w: 90, h: 20, ax: 1950, ay: 150, bx: 1950, by: 480, speed: 0.001, t: 0 }],
+    anchors: [{ x: 2600, y: 400 }],
+    flipZones: [{ x: 1000, y: 0, w: 900, h: 760 }, { x: 2150, y: 0, w: 700, h: 760 }],
     goal: { x: 3320, y: GROUND_Y - 70, w: 60, h: 70 },
   },
 ];
 
-// ---------- Player ----------
+// ---------- Input ----------
 const keys = {};
 window.addEventListener("keydown", (e) => {
   if (document.activeElement === chatInput) return;
   if (e.key === "Enter") { chatInput.style.display = "block"; chatInput.focus(); return; }
+  if (e.code === settings.keys.pause && running) { togglePause(); return; }
   keys[e.code] = true;
 });
 window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+function keyDown(action) { return !!keys[settings.keys[action]]; }
 
-// mobile buttons
-function bindHold(id, code) {
+function bindHold(id, action) {
   const el = document.getElementById(id);
-  const set = (v) => (e) => { e.preventDefault(); keys[code] = v; };
+  const set = (v) => (e) => { e.preventDefault(); keys[settings.keys[action]] = v; };
   el.addEventListener("touchstart", set(true));
   el.addEventListener("touchend", set(false));
   el.addEventListener("mousedown", set(true));
   el.addEventListener("mouseup", set(false));
 }
-bindHold("btnLeft", "ArrowLeft");
-bindHold("btnRight", "ArrowRight");
-bindHold("btnJump", "Space");
-bindHold("btnDash", "ShiftLeft");
+bindHold("btnLeft", "left");
+bindHold("btnRight", "right");
+bindHold("btnJump", "jump");
+bindHold("btnDash", "dash");
+bindHold("btnGrapple", "grapple");
 
+// ---------- Player ----------
 const player = {
   x: 60, y: 460, w: 28, h: 40, vx: 0, vy: 0,
-  onGround: false, facing: 1,
-  jumpsLeft: 1, canDoubleJump: false,
+  onGround: false, facing: 1, jumpsLeft: 1,
   dashCooldown: 0, dashTime: 0, dashDir: 1,
   levelIndex: 0, spawn: { x: 60, y: 460 }, gravityFlipped: false,
-  finished: false,
+  finished: false, grappling: false, anchor: null, ropeLen: 0,
+  wasOnGround: false, legPhase: 0,
 };
+const particles = [];
+function spawnParticles(x, y, n, color, spread = 80, life = 0.5) {
+  for (let i = 0; i < n; i++) {
+    particles.push({
+      x, y, vx: (Math.random() - 0.5) * spread, vy: (Math.random() - 0.8) * spread,
+      life, maxLife: life, color,
+    });
+  }
+}
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 400 * dt;
+    p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
 
 let cameraX = 0;
 let running = false;
+let paused = false;
 let lastTime = 0;
 
 function currentLevel() { return LEVELS[player.levelIndex]; }
-
 function resetToSpawn() {
-  player.x = player.spawn.x;
-  player.y = player.spawn.y;
-  player.vx = 0; player.vy = 0;
-  player.gravityFlipped = false;
+  player.x = player.spawn.x; player.y = player.spawn.y; player.vx = 0; player.vy = 0;
+  player.gravityFlipped = false; player.grappling = false; player.anchor = null;
 }
-
 function loadLevel(i) {
   player.levelIndex = i;
   const lvl = LEVELS[i];
@@ -322,211 +399,231 @@ function loadLevel(i) {
   resetToSpawn();
   player.finished = false;
   levelBadge.textContent = `Niveau ${i + 1} / ${LEVELS.length} — ${lvl.name}`;
-  toast(`${lvl.name}\n${lvl.mechanicLabel}`.split("\n")[0]);
-  setTimeout(() => toast(lvl.mechanicLabel, 2200), 350);
+  toast(lvl.name);
+  setTimeout(() => toast(lvl.mechanicLabel, 2200), 500);
 }
-
 function startGame() {
+  menuAnimRunning = false;
   menu.style.display = "none";
   gameWrap.style.display = "block";
   roomBadge.textContent = roomCode ? `ROOM ${roomCode}` : "SOLO";
   loadLevel(0);
-  running = true;
+  running = true; paused = false;
+  lastTime = 0;
   requestAnimationFrame(loop);
 }
+function togglePause() {
+  paused = !paused;
+  pauseOverlay.classList.toggle("hidden", !paused);
+}
+pauseBtn.onclick = togglePause;
+resumeBtn.onclick = togglePause;
+quitBtn.onclick = () => {
+  running = false; paused = false;
+  pauseOverlay.classList.add("hidden");
+  gameWrap.style.display = "none";
+  menu.style.display = "flex";
+  menuAnimRunning = true;
+  requestAnimationFrame(menuLoop);
+};
 
-// ---------- Physics ----------
-const GRAVITY = 1700; // px/s^2
+// ---------- Physics constants ----------
+const GRAVITY = 1700;
 const MOVE_SPEED = 320;
 const JUMP_VEL = 620;
 const DASH_SPEED = 900;
 const DASH_DURATION = 0.16;
 const DASH_COOLDOWN = 0.6;
+const GRAPPLE_RANGE = 260;
 
-function rectsOverlap(a, b) {
-  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-}
-
+function rectsOverlap(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
 function inFlipZone(lvl, px, py) {
-  for (const z of (lvl.flipZones || [])) {
-    if (px >= z.x && px <= z.x + z.w && py >= z.y && py <= z.y + z.h) return true;
-  }
+  for (const z of (lvl.flipZones || [])) if (px >= z.x && px <= z.x + z.w && py >= z.y && py <= z.y + z.h) return true;
   return false;
 }
-
 function updateMovers(lvl, dt) {
   for (const m of (lvl.movers || [])) {
     m.t += dt * 1000 * m.speed;
-    const s = (Math.sin(m.t * Math.PI * 2) + 1) / 2; // 0..1
+    const s = (Math.sin(m.t * Math.PI * 2) + 1) / 2;
     const prevX = m.x, prevY = m.y;
-    m.x = m.ax + (m.bx - m.ax) * s;
-    m.y = m.ay + (m.by - m.ay) * s;
-    m.dx = m.x - prevX;
-    m.dy = m.y - prevY;
+    m.x = m.ax + (m.bx - m.ax) * s; m.y = m.ay + (m.by - m.ay) * s;
+    m.dx = m.x - prevX; m.dy = m.y - prevY;
+  }
+}
+
+let prevGrappleKey = false;
+function updateGrapple(lvl, dt) {
+  const pcx = player.x + player.w / 2, pcy = player.y + player.h / 2;
+  const gKey = lvl.grapple && keyDown("grapple");
+  if (gKey && !prevGrappleKey) {
+    if (player.grappling) {
+      // release with a little swing boost
+      player.grappling = false; player.anchor = null;
+    } else {
+      let best = null, bestD = GRAPPLE_RANGE;
+      for (const a of (lvl.anchors || [])) {
+        const d = Math.hypot(a.x - pcx, a.y - pcy);
+        if (d < bestD) { bestD = d; best = a; }
+      }
+      if (best) {
+        player.grappling = true; player.anchor = best;
+        player.ropeLen = Math.max(60, bestD);
+      }
+    }
+  }
+  prevGrappleKey = gKey;
+
+  if (player.grappling && player.anchor) {
+    const a = player.anchor;
+    let dx = pcx - a.x, dy = pcy - a.y;
+    let dist = Math.hypot(dx, dy) || 0.001;
+    // shorten rope slowly while holding jump to climb? keep simple: swing only
+    const nx = dx / dist, ny = dy / dist;
+    // constrain position to circle
+    const targetX = a.x + nx * player.ropeLen, targetY = a.y + ny * player.ropeLen;
+    player.x += (targetX - pcx); player.y += (targetY - pcy);
+    // remove radial velocity component (keep tangential = swinging)
+    const vRadial = player.vx * nx + player.vy * ny;
+    player.vx -= vRadial * nx; player.vy -= vRadial * ny;
+    // slight air control while swinging
+    if (keyDown("left")) player.vx -= 600 * dt;
+    if (keyDown("right")) player.vx += 600 * dt;
+    // jump releases + boosts
+    if (keyDown("jump") && !player._jumpHeld) {
+      player.grappling = false; player.anchor = null;
+      player.vy -= 250; // extra pop on release-jump
+    }
   }
 }
 
 function update(dt) {
   const lvl = currentLevel();
+  updateParticles(dt);
+
   if (player.finished) {
     player.vx *= 0.9;
   } else {
-    // horizontal input
     let move = 0;
-    if (keys["ArrowLeft"] || keys["KeyA"]) move -= 1;
-    if (keys["ArrowRight"] || keys["KeyD"]) move += 1;
+    if (keyDown("left")) move -= 1;
+    if (keyDown("right")) move += 1;
     if (move !== 0) player.facing = move;
 
     const dashing = player.dashTime > 0;
-    if (!dashing) {
+    if (!dashing && !player.grappling) {
       player.vx += (move * MOVE_SPEED - player.vx) * Math.min(1, dt * 10);
     }
 
-    // jump
-    const jumpPressed = keys["Space"] || keys["ArrowUp"] || keys["KeyW"];
-    if (jumpPressed && !player._jumpHeld) {
-      if (player.jumpsLeft > 0) {
-        player.vy = player.gravityFlipped ? JUMP_VEL : -JUMP_VEL;
-        player.jumpsLeft -= 1;
+    const jumpPressed = keyDown("jump");
+    if (!player.grappling) {
+      if (jumpPressed && !player._jumpHeld) {
+        if (player.jumpsLeft > 0) {
+          player.vy = player.gravityFlipped ? JUMP_VEL : -JUMP_VEL;
+          player.jumpsLeft -= 1;
+          spawnParticles(player.x + player.w / 2, player.y + player.h, 6, "#9ab3ff", 120, 0.35);
+        }
       }
     }
-    player._jumpHeld = jumpPressed;
 
-    // dash
-    const dashPressed = keys["ShiftLeft"] || keys["ShiftRight"];
-    if (lvl.dash && dashPressed && player.dashCooldown <= 0 && !dashing) {
-      player.dashTime = DASH_DURATION;
-      player.dashCooldown = DASH_COOLDOWN;
-      player.dashDir = player.facing;
-      player.vy = 0;
+    const dashPressed = keyDown("dash");
+    if (lvl.dash && dashPressed && player.dashCooldown <= 0 && !dashing && !player.grappling) {
+      player.dashTime = DASH_DURATION; player.dashCooldown = DASH_COOLDOWN; player.dashDir = player.facing; player.vy = 0;
+      spawnParticles(player.x + player.w / 2, player.y + player.h / 2, 10, "#ffe45b", 200, 0.3);
     }
     if (player.dashCooldown > 0) player.dashCooldown -= dt;
 
     if (dashing) {
-      player.vx = player.dashDir * DASH_SPEED;
-      player.dashTime -= dt;
-    } else {
-      // gravity
+      player.vx = player.dashDir * DASH_SPEED; player.dashTime -= dt;
+      if (Math.random() < 0.6) spawnParticles(player.x + player.w / 2, player.y + player.h / 2, 1, "#ffe45b", 10, 0.25);
+    } else if (!player.grappling) {
       const flipped = inFlipZone(lvl, player.x + player.w / 2, player.y + player.h / 2);
       player.gravityFlipped = flipped;
-      const g = flipped ? -GRAVITY : GRAVITY;
-      player.vy += g * dt;
+      player.vy += (flipped ? -GRAVITY : GRAVITY) * dt;
+    } else {
+      // still apply gravity while swinging for pendulum feel
+      player.vy += GRAVITY * dt;
     }
+    player._jumpHeld = jumpPressed;
   }
 
   updateMovers(lvl, dt);
+  updateGrapple(lvl, dt);
 
-  // integrate X
   player.x += player.vx * dt;
   resolveCollisions(lvl, "x");
-  // integrate Y
   player.y += player.vy * dt;
   resolveCollisions(lvl, "y");
 
-  // bounds / fall death
-  if (player.y > lvl.height + 200 || player.y < -400) {
-    respawnAtCheckpoint(lvl);
+  if (player.onGround && !player.wasOnGround) {
+    spawnParticles(player.x + player.w / 2, player.y + player.h, 8, "#8894c7", 90, 0.3);
   }
+  player.wasOnGround = player.onGround;
+  if (Math.abs(player.vx) > 20 && player.onGround) player.legPhase += dt * 10;
 
-  // spikes
+  if (player.y > lvl.height + 200 || player.y < -400) respawnAtCheckpoint(lvl);
+
   const pbox = { x: player.x + 4, y: player.y + 4, w: player.w - 8, h: player.h - 8 };
-  for (const s of (lvl.spikes || [])) {
-    if (rectsOverlap(pbox, s)) { respawnAtCheckpoint(lvl); break; }
-  }
-
-  // bounce pads
+  for (const s of (lvl.spikes || [])) if (rectsOverlap(pbox, s)) { respawnAtCheckpoint(lvl); break; }
   for (const b of (lvl.bounces || [])) {
     if (rectsOverlap(pbox, b) && player.vy > 0) {
-      player.vy = -JUMP_VEL * 1.6;
-      player.jumpsLeft = lvl.doubleJump ? 1 : 0;
+      player.vy = -JUMP_VEL * 1.6; player.jumpsLeft = lvl.doubleJump ? 1 : 0;
+      spawnParticles(b.x + b.w / 2, b.y, 12, "#4dffb1", 180, 0.4);
       toast("💥 Boost !", 500);
     }
   }
+  for (const cx of (lvl.checkpoints || [])) if (player.x > cx && player.spawn.x < cx) player.spawn = { x: cx, y: 300 };
 
-  // checkpoints update spawn
-  for (const cx of (lvl.checkpoints || [])) {
-    if (player.x > cx && player.spawn.x < cx) {
-      player.spawn = { x: cx, y: 300 };
-    }
-  }
-
-  // goal
   if (!player.finished && rectsOverlap(pbox, lvl.goal)) {
     player.finished = true;
+    spawnParticles(lvl.goal.x, lvl.goal.y, 30, "#ffe45b", 220, 0.8);
     toast("🏁 Niveau terminé !", 1200);
     setTimeout(() => {
-      if (player.levelIndex < LEVELS.length - 1) {
-        loadLevel(player.levelIndex + 1);
-      } else {
-        toast("🎉 Tous les niveaux terminés !", 3000);
-      }
+      if (player.levelIndex < LEVELS.length - 1) loadLevel(player.levelIndex + 1);
+      else toast("🎉 Tous les niveaux terminés !", 3000);
     }, 900);
   }
 
-  // clamp world
   if (player.x < 0) player.x = 0;
   if (player.x + player.w > lvl.width) player.x = lvl.width - player.w;
 
-  // camera
   const targetCamX = Math.max(0, Math.min(player.x - canvas.width / 2, lvl.width - canvas.width));
   cameraX += (targetCamX - cameraX) * Math.min(1, dt * 6);
 
-  // network send (throttled)
   netSendTimer -= dt;
   if (netSendTimer <= 0 && socket && roomCode) {
     netSendTimer = 1 / 15;
     socket.emit("state", { x: player.x, y: player.y, level: player.levelIndex, finished: player.finished, anim: player.vx !== 0 ? "run" : "idle" });
   }
 }
-
 let netSendTimer = 0;
 
 function respawnAtCheckpoint(lvl) {
-  player.x = player.spawn.x;
-  player.y = player.spawn.y;
-  player.vx = 0; player.vy = 0;
-  player.dashTime = 0;
+  player.x = player.spawn.x; player.y = player.spawn.y; player.vx = 0; player.vy = 0;
+  player.dashTime = 0; player.grappling = false; player.anchor = null;
   toast("💀 Oups !", 500);
 }
 
 function resolveCollisions(lvl, axis) {
-  const platforms = [
-    ...lvl.platforms,
-    ...(lvl.crumble || []),
-    ...(lvl.movers || []).map(m => ({ x: m.x, y: m.y, w: m.w, h: m.h, t: "mover", ref: m })),
-  ];
+  const platforms = [...lvl.platforms, ...(lvl.movers || []).map(m => ({ x: m.x, y: m.y, w: m.w, h: m.h, t: "mover", ref: m }))];
   player.onGround = false;
   const flipped = player.gravityFlipped;
-
   for (const p of platforms) {
     if (!rectsOverlap(player, p)) continue;
     if (axis === "x") {
-      if (player.vx > 0) player.x = p.x - player.w;
-      else if (player.vx < 0) player.x = p.x + p.w;
+      if (player.vx > 0) player.x = p.x - player.w; else if (player.vx < 0) player.x = p.x + p.w;
       player.vx = 0;
     } else {
       if (!flipped) {
-        if (player.vy > 0) { // landing on top
-          player.y = p.y - player.h;
-          player.vy = 0;
-          player.onGround = true;
+        if (player.vy > 0) {
+          player.y = p.y - player.h; player.vy = 0; player.onGround = true;
           player.jumpsLeft = currentLevel().doubleJump ? 1 : 0;
           if (p.t === "mover" && p.ref) { player.x += p.ref.dx || 0; player.y += p.ref.dy || 0; }
-        } else if (player.vy < 0) {
-          player.y = p.y + p.h;
-          player.vy = 0;
-        }
+        } else if (player.vy < 0) { player.y = p.y + p.h; player.vy = 0; }
       } else {
-        if (player.vy < 0) { // "landing" on ceiling-floor while flipped
-          player.y = p.y + p.h;
-          player.vy = 0;
-          player.onGround = true;
+        if (player.vy < 0) {
+          player.y = p.y + p.h; player.vy = 0; player.onGround = true;
           player.jumpsLeft = currentLevel().doubleJump ? 1 : 0;
           if (p.t === "mover" && p.ref) { player.x += p.ref.dx || 0; player.y += p.ref.dy || 0; }
-        } else if (player.vy > 0) {
-          player.y = p.y - player.h;
-          player.vy = 0;
-        }
+        } else if (player.vy > 0) { player.y = p.y - player.h; player.vy = 0; }
       }
     }
   }
@@ -544,100 +641,154 @@ function drawRoundRect(x, y, w, h, r, color) {
   ctx.closePath();
   ctx.fill();
 }
+function drawPlatform(p) {
+  const grad = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
+  if (p.t === "ceil") { grad.addColorStop(0, "#6a57a8"); grad.addColorStop(1, "#453570"); }
+  else { grad.addColorStop(0, "#4a5aa0"); grad.addColorStop(1, "#2c3566"); }
+  ctx.fillStyle = grad;
+  drawRoundRect(p.x, p.y, p.w, p.h, 6, grad);
+  ctx.fillStyle = "rgba(255,255,255,0.12)";
+  ctx.fillRect(p.x, p.y, p.w, 5);
+}
 
-function render() {
+let gameTime = 0;
+function render(dt) {
+  gameTime += dt;
   const lvl = currentLevel();
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // background gradient
   const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  g.addColorStop(0, "#161d3b");
-  g.addColorStop(1, "#0b0f1f");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  g.addColorStop(0, "#182048"); g.addColorStop(1, "#0a0d1f");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // parallax hills
+  ctx.save();
+  ctx.translate(-cameraX * 0.3, 0);
+  ctx.fillStyle = "rgba(60,74,140,0.35)";
+  for (let i = -1; i < 6; i++) {
+    const bx = i * 500;
+    ctx.beginPath();
+    ctx.ellipse(bx + 250, canvas.height + 60, 320, 160, 0, Math.PI, 0);
+    ctx.fill();
+  }
+  ctx.restore();
 
   ctx.save();
   ctx.translate(-cameraX, 0);
 
-  // flip zones tint
   for (const z of (lvl.flipZones || [])) {
     ctx.fillStyle = "rgba(170, 90, 255, 0.12)";
     ctx.fillRect(z.x, z.y, z.w, z.h);
-    ctx.strokeStyle = "rgba(170, 90, 255, 0.5)";
-    ctx.setLineDash([8, 6]);
-    ctx.strokeRect(z.x, z.y, z.w, z.h);
+    ctx.strokeStyle = "rgba(170, 90, 255, 0.5)"; ctx.setLineDash([8, 6]);
+    ctx.strokeRect(z.x, z.y, z.w, z.h); ctx.setLineDash([]);
+  }
+
+  for (const p of lvl.platforms) drawPlatform(p);
+  for (const m of (lvl.movers || [])) {
+    drawRoundRect(m.x, m.y, m.w, m.h, 6, "#ffb14d");
+    ctx.fillStyle = "rgba(255,255,255,0.2)"; ctx.fillRect(m.x, m.y, m.w, 4);
+  }
+  for (const b of (lvl.bounces || [])) {
+    const bob = Math.sin(gameTime * 6) * 2;
+    drawRoundRect(b.x, b.y + bob, b.w, b.h, 8, "#4dffb1");
+  }
+
+  ctx.fillStyle = "#ff4d4d";
+  for (const s of (lvl.spikes || [])) {
+    const count = Math.max(1, Math.round(s.w / 20)); const sw = s.w / count;
+    for (let i = 0; i < count; i++) {
+      ctx.beginPath(); ctx.moveTo(s.x + i * sw, s.y + s.h); ctx.lineTo(s.x + i * sw + sw / 2, s.y);
+      ctx.lineTo(s.x + i * sw + sw, s.y + s.h); ctx.closePath(); ctx.fill();
+    }
+  }
+
+  // anchors
+  for (const a of (lvl.anchors || [])) {
+    const pulse = 1 + 0.15 * Math.sin(gameTime * 4 + a.x);
+    ctx.strokeStyle = "rgba(255,210,90,0.9)"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(a.x, a.y, 10 * pulse, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#ffd25a"; ctx.beginPath(); ctx.arc(a.x, a.y, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  // rope
+  if (player.grappling && player.anchor) {
+    ctx.strokeStyle = "#ffd25a"; ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(player.anchor.x, player.anchor.y);
+    ctx.lineTo(player.x + player.w / 2, player.y + player.h / 2); ctx.stroke();
     ctx.setLineDash([]);
   }
 
-  // platforms
-  for (const p of lvl.platforms) {
-    drawRoundRect(p.x, p.y, p.w, p.h, 6, p.t === "ceil" ? "#5a4a8a" : "#3d4a7a");
-    ctx.fillStyle = "rgba(255,255,255,0.08)";
-    ctx.fillRect(p.x, p.y, p.w, 6);
-  }
-  for (const p of (lvl.crumble || [])) {
-    drawRoundRect(p.x, p.y, p.w, p.h, 6, "#5a3a3a");
-  }
-  // movers
-  for (const m of (lvl.movers || [])) {
-    drawRoundRect(m.x, m.y, m.w, m.h, 6, "#ffb14d");
-  }
-  // bounce pads
-  for (const b of (lvl.bounces || [])) {
-    drawRoundRect(b.x, b.y, b.w, b.h, 8, "#4dffb1");
-  }
-  // spikes
-  ctx.fillStyle = "#ff4d4d";
-  for (const s of (lvl.spikes || [])) {
-    const count = Math.max(1, Math.round(s.w / 20));
-    const sw = s.w / count;
-    for (let i = 0; i < count; i++) {
-      ctx.beginPath();
-      ctx.moveTo(s.x + i * sw, s.y + s.h);
-      ctx.lineTo(s.x + i * sw + sw / 2, s.y);
-      ctx.lineTo(s.x + i * sw + sw, s.y + s.h);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
-  // goal
   drawRoundRect(lvl.goal.x, lvl.goal.y, lvl.goal.w, lvl.goal.h, 8, "#ffe45b");
-  ctx.fillStyle = "#0b0f1f";
-  ctx.font = "bold 28px Arial";
-  ctx.textAlign = "center";
+  ctx.fillStyle = "#0b0f1f"; ctx.font = "bold 28px Arial"; ctx.textAlign = "center";
   ctx.fillText("🏁", lvl.goal.x + lvl.goal.w / 2, lvl.goal.y + lvl.goal.h / 2 + 10);
 
-  // remote players (ghosts) — only same level
+  // particles
+  particles.forEach(p => {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  // remote players
   Object.values(remotePlayers).forEach((p) => {
     if ((p.level ?? 0) !== player.levelIndex) return;
-    ctx.globalAlpha = 0.85;
-    drawRoundRect(p.x, p.y, 28, 40, 8, p.color || "#888");
+    ctx.globalAlpha = 0.9;
+    drawCharacter(p.x, p.y, p.color || "#888", 1, 0, p.name);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = "#fff";
-    ctx.font = "12px Arial";
-    ctx.textAlign = "center";
-    ctx.fillText(p.name || "", p.x + 14, p.y - 8);
   });
 
   // my player
+  drawCharacter(player.x, player.y, "#6c8cff", player.facing, player.gravityFlipped ? -1 : 1, null, true);
+
+  ctx.restore();
+}
+
+function drawCharacter(x, y, color, facing, flip, name, isMe = false) {
+  const w = 28, h = 40;
   ctx.save();
-  ctx.translate(player.x + player.w / 2, player.y + player.h / 2);
-  if (player.gravityFlipped) ctx.scale(1, -1);
-  drawRoundRect(-player.w / 2, -player.h / 2, player.w, player.h, 8, "#6c8cff");
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(player.facing > 0 ? 4 : -player.w / 2 + 2, -player.h / 2 + 10, 6, 6);
+  ctx.translate(x + w / 2, y + h / 2);
+  if (flip < 0) ctx.scale(1, -1);
+  if (facing < 0) ctx.scale(-1, 1);
+
+  // legs
+  const swing = isMe ? Math.sin(player.legPhase) * 8 : Math.sin(gameTime * 8) * 4;
+  ctx.strokeStyle = shade(color, -30); ctx.lineWidth = 5; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(-6, 10); ctx.lineTo(-6 + swing * 0.3, 20); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(6, 10); ctx.lineTo(6 - swing * 0.3, 20); ctx.stroke();
+
+  // body
+  const grad = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+  grad.addColorStop(0, shade(color, 25)); grad.addColorStop(1, shade(color, -15));
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(-w / 2 + 6, -h / 2);
+  ctx.arcTo(w / 2, -h / 2, w / 2, -h / 2 + 6, 6);
+  ctx.arcTo(w / 2, h / 2, w / 2 - 6, h / 2, 6);
+  ctx.arcTo(-w / 2, h / 2, -w / 2, h / 2 - 6, 6);
+  ctx.arcTo(-w / 2, -h / 2, w / 2, -h / 2, 6);
+  ctx.closePath(); ctx.fill();
+
+  // visor / face
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  ctx.beginPath(); ctx.ellipse(4, -8, 7, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#0b0f1f";
+  ctx.beginPath(); ctx.arc(6, -8, 2.2, 0, Math.PI * 2); ctx.fill();
+
   ctx.restore();
 
-  if (player.dashTime > 0) {
-    ctx.strokeStyle = "rgba(255,255,255,0.6)";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(player.x - player.dashDir * 30, player.y + player.h / 2);
-    ctx.lineTo(player.x, player.y + player.h / 2);
-    ctx.stroke();
+  if (name) {
+    ctx.fillStyle = "#fff"; ctx.font = "bold 12px Arial"; ctx.textAlign = "center";
+    ctx.fillText(name, x + w / 2, y - 10);
   }
-
-  ctx.restore();
+}
+function shade(hex, amt) {
+  try {
+    const c = hex.replace("#", "");
+    const num = parseInt(c.length === 3 ? c.split("").map(ch => ch + ch).join("") : c, 16);
+    let r = ((num >> 16) & 0xff) + amt, g = ((num >> 8) & 0xff) + amt, b = (num & 0xff) + amt;
+    r = Math.max(0, Math.min(255, r)); g = Math.max(0, Math.min(255, g)); b = Math.max(0, Math.min(255, b));
+    return `rgb(${r},${g},${b})`;
+  } catch (e) { return hex; }
 }
 
 // ---------- Loop ----------
@@ -647,7 +798,6 @@ function loop(ts) {
   let dt = (ts - lastTime) / 1000;
   dt = Math.min(dt, 0.033);
   lastTime = ts;
-  update(dt);
-  render();
+  if (!paused) { update(dt); render(dt); }
   requestAnimationFrame(loop);
 }
